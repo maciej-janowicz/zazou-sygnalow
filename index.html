@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zwycięzca spod Tokio — gra o filtrach cyfrowych</title>
+<meta name="description" content="Bardzo łatwa gra dydaktyczna do wykładu o filtrach cyfrowych: Bongo, Madame Zazou i Obcy w Tokio.">
+<style>
+  :root{
+    --noc:#14102b; --noc2:#2a1b4d; --neon:#ff3d9a; --cyj:#3de0ff; --zolty:#ffd23d;
+    --tekst:#f6f2ff; --karta:rgba(255,255,255,.08); --dobrze:#3ddc84; --zle:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    min-height:100vh; color:var(--tekst);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; line-height:1.5;
+    background:radial-gradient(1200px 600px at 50% -10%,#4b2a8a 0%,transparent 60%),
+               linear-gradient(180deg,var(--noc2),var(--noc));
+    display:flex; justify-content:center; padding:12px;
+  }
+  main{width:100%; max-width:560px}
+  header.pasek{display:flex; align-items:center; gap:10px; font-size:.95rem; margin-bottom:10px}
+  header.pasek .tytul{font-weight:700; letter-spacing:.02em}
+  header.pasek .punkty{margin-left:auto; font-variant-numeric:tabular-nums}
+  .karta{background:var(--karta); border:1px solid rgba(255,255,255,.14); border-radius:18px; padding:16px; margin-bottom:12px; backdrop-filter:blur(4px)}
+  h1{font-size:1.5rem; margin:.2rem 0 .6rem; line-height:1.2}
+  h2{font-size:1.15rem; margin:.1rem 0 .5rem}
+  p{margin:.4rem 0}
+  .scena{font-size:3rem; text-align:center; letter-spacing:.2rem; margin:.2rem 0 .4rem; min-height:3.6rem}
+  .kwestia{border-left:4px solid var(--neon); padding:.2rem .7rem; margin:.6rem 0; font-style:italic}
+  .kwestia b{font-style:normal; color:var(--zolty)}
+  .pytanie{font-weight:700; font-size:1.08rem; margin:.7rem 0}
+  button{font:inherit; color:inherit; cursor:pointer}
+  .odp{display:block; width:100%; text-align:left; padding:14px 14px; margin:8px 0; border-radius:14px;
+       border:2px solid rgba(255,255,255,.25); background:rgba(255,255,255,.06); min-height:52px; font-size:1rem}
+  .odp:hover:not(:disabled){border-color:var(--cyj)}
+  .odp:focus-visible,.glowny:focus-visible,.drugi:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--zolty); outline-offset:2px}
+  .odp.dobrze{border-color:var(--dobrze); background:rgba(61,220,132,.18)}
+  .odp.zle{border-color:var(--zle); background:rgba(255,107,107,.16); animation:trzes .35s}
+  .odp:disabled{cursor:default; opacity:.9}
+  .glowny{display:inline-block; padding:14px 22px; border:0; border-radius:14px; font-weight:700; font-size:1.05rem;
+          background:linear-gradient(90deg,var(--neon),#ff8a3d); color:#1b1030; min-height:50px}
+  .drugi{display:inline-block; padding:12px 18px; border-radius:14px; border:2px solid var(--cyj); background:transparent; min-height:48px; font-weight:600}
+  .rzad{display:flex; flex-wrap:wrap; gap:10px; margin-top:10px}
+  .pasek-hp{height:14px; border-radius:99px; background:rgba(255,255,255,.15); overflow:hidden}
+  .pasek-hp>div{height:100%; width:100%; background:linear-gradient(90deg,#7bff6b,#ffd23d,#ff3d9a); transition:width .6s}
+  .podpis{font-size:.82rem; opacity:.85; margin:.25rem 0 .6rem; display:flex; justify-content:space-between}
+  .info{display:none; margin-top:10px; padding:12px; border-radius:12px; background:rgba(61,224,255,.12); border:1px solid rgba(61,224,255,.4)}
+  .info.pokaz{display:block}
+  .info.zle{background:rgba(255,107,107,.12); border-color:rgba(255,107,107,.5)}
+  label{display:block; margin:.5rem 0 .2rem; font-weight:600}
+  input[type=text]{width:100%; font:inherit; padding:12px; border-radius:12px; border:2px solid rgba(255,255,255,.3); background:rgba(0,0,0,.25); color:var(--tekst)}
+  .wybor{display:flex; gap:10px; flex-wrap:wrap}
+  .wybor label{display:flex; align-items:center; gap:8px; font-weight:500; border:2px solid rgba(255,255,255,.25); border-radius:12px; padding:10px 12px; margin:0; flex:1 1 150px; min-height:48px}
+  .wybor input{width:20px; height:20px}
+  canvas{width:100%; height:auto; border-radius:10px; background:#fff; display:block}
+  .ukryty{display:none!important}
+  .mala{font-size:.8rem; opacity:.75}
+  @keyframes trzes{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  @keyframes skok{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .skacze{display:inline-block; animation:skok .6s 2}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+  @media print{
+    body{background:#fff; color:#000; padding:0}
+    header.pasek,.karta:not(#dyplom-karta),.rzad,.mala{display:none!important}
+    #dyplom-karta{display:block!important; border:0; background:#fff; padding:0}
+    canvas{width:100%}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="pasek">
+    <span aria-hidden="true">🦍</span><span class="tytul">Zwycięzca spod Tokio</span>
+    <span class="punkty" id="punkty" aria-live="polite">🍌 0</span>
+  </header>
+
+  <!-- EKRAN STARTOWY -->
+  <section id="ekran-start" class="karta">
+    <div class="scena" aria-hidden="true">🌃🛸👽</div>
+    <h1>Bongo, Zazou i wojna filtrów</h1>
+    <p>Tokio płonie, a Obcy atakują dźwiękiem. Madame Zazou dowodzi stu rozbrykanymi gorylami. Pomóż jej wygrać osiem bitew, odpowiadając na proste pytania o <b>filtry cyfrowe</b>.</p>
+    <p>Nie ma tu kar: pomyłka to tylko wskazówka od Zazou. Na końcu czeka <b>dyplom</b> z Twoim imieniem.</p>
+    <div class="kwestia"><b>Madame Zazou:</b> „Merde! Znowu sami gorylowie… Dobrze, zaczynamy. Allez!”</div>
+    <div class="rzad"><button class="glowny" id="btn-start" type="button">Do boju!</button></div>
+    <p class="mala">Gra jest do nauki i zabawy. Materiał pochodzi z wykładu 5 („Filtry cyfrowe”).</p>
+  </section>
+
+  <!-- EKRAN BITWY -->
+  <section id="ekran-bitwa" class="karta ukryty" aria-live="polite">
+    <div class="podpis"><span id="numer">Bitwa 1 z 8</span><span>Siły Obcych</span></div>
+    <div class="pasek-hp" aria-hidden="true"><div id="hp"></div></div>
+    <div class="scena" id="scena" aria-hidden="true"></div>
+    <h2 id="tytul-bitwy"></h2>
+    <p id="opis-bitwy"></p>
+    <div class="kwestia"><b>Madame Zazou:</b> <span id="kwestia"></span></div>
+    <div class="pytanie" id="pytanie"></div>
+    <div id="odpowiedzi"></div>
+    <div id="info" class="info" role="status"></div>
+    <div class="rzad"><button class="glowny ukryty" id="btn-dalej" type="button">Dalej</button></div>
+  </section>
+
+  <!-- FINAŁ: KRÓLOWA -->
+  <section id="ekran-krolowa" class="karta ukryty">
+    <div class="scena" aria-hidden="true">👑👽🍌🦍</div>
+    <h2>Ostatnia bitwa: Królowa Obcych</h2>
+    <p>Królowa schodzi z nieba i wrzeszczy rozkaz do ataku. Bongo rzuca fermentowane brazylijskie banany prosto w jej żuchwy.</p>
+    <div class="kwestia"><b>Królowa:</b> „A-atak… reorgan… koo… dyskoteka?”</div>
+    <div class="kwestia"><b>Bongo:</b> „Za Ziemię! Za banany! Za fantastyczną wolność!”</div>
+    <p>Obcy tańczą i wycofują się na orbitę. Tokio jest uratowane dzięki Tobie!</p>
+    <div class="rzad"><button class="glowny" id="btn-dyplom" type="button">Odbierz nagrodę</button></div>
+  </section>
+
+  <!-- DYPLOM: FORMULARZ + PODGLĄD -->
+  <section id="ekran-dyplom" class="karta ukryty">
+    <div class="scena" aria-hidden="true">🐒🎖️</div>
+    <div class="kwestia"><b>Madame Zazou:</b> „Mon dieu, to naprawdę zadziałało. Podejdź, wręczę Ci dyplom.”</div>
+    <div id="formularz">
+      <label for="imie">Imię i nazwisko (lub ksywka) na dyplomie</label>
+      <input type="text" id="imie" maxlength="40" autocomplete="name" placeholder="np. Anna Kowalska">
+      <label id="et-tytul">Jak mam Cię tytułować?</label>
+      <div class="wybor" role="radiogroup" aria-labelledby="et-tytul">
+        <label><input type="radio" name="forma" value="k" checked> Zwyciężczyni spod Tokio</label>
+        <label><input type="radio" name="forma" value="m"> Zwycięzca spod Tokio</label>
+      </div>
+      <div class="rzad"><button class="glowny" id="btn-wystaw" type="button">Wystaw dyplom</button></div>
+      <p id="blad" class="mala" role="alert"></p>
+    </div>
+  </section>
+
+  <section id="dyplom-karta" class="karta ukryty">
+    <canvas id="plotno" width="1600" height="1130" aria-label="Dyplom: Zwyciężczyni lub Zwycięzca spod Tokio"></canvas>
+    <div class="rzad">
+      <button class="glowny" id="btn-pobierz" type="button">Pobierz dyplom (PNG)</button>
+      <button class="drugi" id="btn-drukuj" type="button">Drukuj</button>
+      <button class="drugi" id="btn-od-nowa" type="button">Zagraj jeszcze raz</button>
+    </div>
+    <p class="mala">Dyplom powstaje w Twojej przeglądarce i nigdzie nie jest wysyłany.</p>
+  </section>
+</main>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- Dane gry ---------- */
+  var BITWY = [
+    {
+      scena:"🏙️👽📢", tytul:"Pisk Obcych",
+      opis:"Obcy wydają przeraźliwy, bardzo wysoki pisk, od którego pękają szyby wieżowców.",
+      kwestia:"Gorylom nie przeszkadzają niskie, kojące basy. Uciszmy ten pisk!",
+      pytanie:"Który filtr przepuszcza niskie częstotliwości, a tłumi wysokie?",
+      odp:["Filtr dolnoprzepustowy","Filtr górnoprzepustowy","Filtr do kawy"], ok:0,
+      wskazowka:"Nazwa mówi, co filtr przepuszcza. Pisk to wysokie tony, więc szukamy filtru, który ich nie przepuszcza.",
+      wyjasnienie:"Filtr dolnoprzepustowy przepuszcza niskie częstotliwości, a tłumi wysokie. Używa się go m.in. do usuwania szumu i przed zmniejszeniem częstotliwości próbkowania."
+    },
+    {
+      scena:"🚀🔊🦍", tytul:"Buczenie z dna statku",
+      opis:"Ze statku-matki dobiega bardzo niskie, wibrujące buczenie. Trzęsie się cała zatoka.",
+      kwestia:"Teraz odwrotnie: to buczenie trzeba wyciąć, a wyższe dźwięki zostawić.",
+      pytanie:"Który filtr tłumi niskie częstotliwości, a przepuszcza wysokie?",
+      odp:["Filtr dolnoprzepustowy","Filtr górnoprzepustowy","Żaden, buczenie trzeba przeczekać"], ok:1,
+      wskazowka:"Przypomnij sobie pierwszą bitwę. Teraz potrzebujemy przeciwieństwa tamtego filtru.",
+      wyjasnienie:"Filtr górnoprzepustowy przepuszcza wysokie częstotliwości, a tłumi niskie. Usuwa np. składową stałą i powolne „pływanie” sygnału (dryf)."
+    },
+    {
+      scena:"⚡🛸〰️", tytul:"Maszyny na 50 Hz",
+      opis:"Obce maszyny brzęczą dokładnie jednym, wąskim tonem, jak przydźwięk sieciowy 50 Hz. Reszta dźwięków jest w porządku.",
+      kwestia:"Chcę wyciąć tylko ten jeden ton i niczego więcej!",
+      pytanie:"Który filtr wytnie jeden wąski ton, a resztę przepuści?",
+      odp:["Filtr dolnoprzepustowy","Megafon","Filtr zaporowy (wycinający)"], ok:2,
+      wskazowka:"Szukamy filtru, który „zaporą” zatrzymuje wąskie pasmo, a wszystko poza nim przepuszcza.",
+      wyjasnienie:"Filtr zaporowy (wycinający) tłumi wąskie pasmo częstotliwości, a przepuszcza resztę. Tak usuwa się przydźwięk sieciowy 50 Hz z zapisu EKG."
+    },
+    {
+      scena:"🛡️👽📉", tytul:"Pancerz Obcych",
+      opis:"Pancerz Obcych osłabia nasz sygnał radiowy o 20 dB (decybeli).",
+      kwestia:"Czy to dużo? Policz, o ile razy zmalała amplituda!",
+      pytanie:"Co oznacza tłumienie o 20 dB?",
+      odp:["Amplituda zmalała 2 razy","Amplituda zmalała 20 razy","Amplituda zmalała 10 razy"], ok:2,
+      wskazowka:"Co 20 dB to dziesięciokrotna zmiana amplitudy. Dla 40 dB byłoby to sto razy.",
+      wyjasnienie:"Wzmocnienie w decybelach to 20·log10 z |H|. Wartość −20 dB oznacza |H| = 0,1, czyli amplituda jest dziesięć razy mniejsza."
+    },
+    {
+      scena:"🎙️🦍📼", tytul:"Nagranie Bonga",
+      opis:"Bongo nagrywa swój zwycięski okrzyk, a komputer pobiera 8000 próbek dźwięku na sekundę (częstotliwość próbkowania 8000 Hz).",
+      kwestia:"Jakie najwyższe tony zmieszczą się w takim nagraniu bez oszukiwania?",
+      pytanie:"Ile wynosi częstotliwość Nyquista (połowa częstotliwości próbkowania) dla 8000 Hz?",
+      odp:["4000 Hz","8000 Hz","16 000 Hz"], ok:0,
+      wskazowka:"Częstotliwość Nyquista to połowa częstotliwości próbkowania.",
+      wyjasnienie:"Częstotliwość Nyquista to f_s/2 = 4000 Hz. Wyższe tony „przebierają się” za niższe (zjawisko aliasingu), dlatego trzeba je usunąć przed próbkowaniem."
+    },
+    {
+      scena:"🛠️⚙️✅", tytul:"Filtr, który nie szaleje",
+      opis:"Gorylom zależy na filtrze, który nigdy nie wpadnie w szał, bez względu na to, jakie współczynniki mu wpiszemy.",
+      kwestia:"Nie mam czasu sprawdzać biegunów w czasie bitwy!",
+      pytanie:"Który filtr jest zawsze stabilny?",
+      odp:["Każdy filtr NOI","Filtr SOI (o skończonej odpowiedzi impulsowej)","Żaden, każdy kiedyś zwariuje"], ok:1,
+      wskazowka:"Pomyśl o filtrze, który nie ma sprzężenia zwrotnego, więc nie ma się czym rozkręcać.",
+      wyjasnienie:"Filtr SOI nie ma biegunów poza punktem z = 0, więc jest zawsze stabilny. Filtr NOI może być niestabilny, dlatego trzeba sprawdzać położenie jego biegunów."
+    },
+    {
+      scena:"📈🦍🍌", tytul:"Kształt impulsu",
+      opis:"Gorylom zależy, by impulsy po filtracji były tylko opóźnione, a nie zniekształcone.",
+      kwestia:"Chcę ten sam kształt, najwyżej trochę później!",
+      pytanie:"Co daje filtrowi SOI liniową fazę (stałe opóźnienie)?",
+      odp:["Dużo bananów we współczynnikach","Odwrócenie filtru do góry nogami","Symetryczna odpowiedź impulsowa"], ok:2,
+      wskazowka:"Chodzi o kształt odpowiedzi impulsowej: ma wyglądać tak samo po lewej i po prawej od środka.",
+      wyjasnienie:"Symetryczna odpowiedź impulsowa daje liniową fazę, a więc stałe opóźnienie M/2 próbek dla wszystkich częstotliwości. Kształt sygnału zostaje zachowany."
+    },
+    {
+      scena:"🗜️💾🎚️", tytul:"Mniej próbek",
+      opis:"Zazou chce zmniejszyć częstotliwość próbkowania nagrania (decymacja), żeby oszczędzić pamięć w plecaku Bonga.",
+      kwestia:"Zostawimy co czwartą próbkę. Ale co trzeba zrobić najpierw?",
+      pytanie:"Co zrobić przed zmniejszeniem częstotliwości próbkowania?",
+      odp:["Nic, wyrzucić próbki i już","Zastosować filtr dolnoprzepustowy (antyaliasingowy)","Zastosować filtr górnoprzepustowy"], ok:1,
+      wskazowka:"Wysokie tony po decymacji udałyby niższe. Trzeba je usunąć wcześniej.",
+      wyjasnienie:"Bez filtru antyaliasingowego wysokie tony „zawijają się” i udają niższe (np. ton 3300 Hz po czterokrotnej decymacji z 8000 Hz da fałszywy ton 700 Hz). Dlatego najpierw filtr dolnoprzepustowy."
+    }
+  ];
+
+  /* ---------- Pomocnicze ---------- */
+  function $(id){ return document.getElementById(id); }
+  var ekrany = ["ekran-start","ekran-bitwa","ekran-krolowa","ekran-dyplom","dyplom-karta"];
+  function pokaz(id){
+    ekrany.forEach(function(e){ $(e).classList.toggle("ukryty", e !== id); });
+    window.scrollTo(0,0);
+  }
+  function tasuj(tab){
+    var a = tab.slice();
+    for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+    return a;
+  }
+
+  var nr = 0, banany = 0, zablokowane = false;
+
+  function aktualizujPunkty(){ $("punkty").textContent = "🍌 " + banany; }
+
+  /* ---------- Bitwy ---------- */
+  function wczytajBitwe(){
+    var b = BITWY[nr];
+    zablokowane = false;
+    $("numer").textContent = "Bitwa " + (nr+1) + " z " + BITWY.length;
+    $("hp").style.width = (100 - nr * 100 / BITWY.length) + "%";
+    $("scena").textContent = b.scena;
+    $("tytul-bitwy").textContent = b.tytul;
+    $("opis-bitwy").textContent = b.opis;
+    $("kwestia").textContent = "„" + b.kwestia + "”";
+    $("pytanie").textContent = b.pytanie;
+    var info = $("info"); info.className = "info"; info.textContent = "";
+    $("btn-dalej").classList.add("ukryty");
+    var box = $("odpowiedzi"); box.textContent = "";
+    var kolej = tasuj([0,1,2]);
+    kolej.forEach(function(idx){
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "odp"; btn.textContent = b.odp[idx];
+      btn.addEventListener("click", function(){ odpowiedz(btn, idx); });
+      box.appendChild(btn);
+    });
+    pokaz("ekran-bitwa");
+  }
+
+  function odpowiedz(btn, idx){
+    if(zablokowane) return;
+    var b = BITWY[nr], info = $("info");
+    if(idx === b.ok){
+      zablokowane = true;
+      btn.classList.add("dobrze");
+      Array.prototype.forEach.call($("odpowiedzi").children, function(x){ x.disabled = true; });
+      banany++; aktualizujPunkty();
+      $("hp").style.width = (100 - (nr+1) * 100 / BITWY.length) + "%";
+      $("scena").innerHTML = '<span class="skacze">🦍🍌✨</span>';
+      info.className = "info pokaz";
+      info.textContent = "Dobrze! " + b.wyjasnienie;
+      var d = $("btn-dalej");
+      d.textContent = (nr === BITWY.length-1) ? "Na spotkanie z Królową" : "Następna bitwa";
+      d.classList.remove("ukryty"); d.focus();
+    } else {
+      btn.classList.add("zle"); btn.disabled = true;
+      info.className = "info pokaz zle";
+      info.textContent = "Jeszcze nie. Wskazówka Madame Zazou: " + b.wskazowka;
+    }
+  }
+
+  /* ---------- Dyplom ---------- */
+  var MIESIACE = ["stycznia","lutego","marca","kwietnia","maja","czerwca","lipca","sierpnia","września","października","listopada","grudnia"];
+
+  function dopasuj(ctx, tekst, maxSz, start, font){
+    var sz = start;
+    do { ctx.font = font.replace("{sz}", sz); sz -= 4; } while(ctx.measureText(tekst).width > maxSz && sz > 24);
+  }
+
+  function rysujDyplom(imie, forma){
+    var c = $("plotno"), ctx = c.getContext("2d"), W = c.width, H = c.height;
+    var kobieta = (forma === "k");
+    var tytul = kobieta ? "Zwyciężczyni spod Tokio" : "Zwycięzca spod Tokio";
+    var czasownik = kobieta ? "przeszła" : "przeszedł";
+
+    ctx.fillStyle = "#fffaf0"; ctx.fillRect(0,0,W,H);
+    var g = ctx.createLinearGradient(0,0,W,H); g.addColorStop(0,"rgba(255,214,120,.25)"); g.addColorStop(1,"rgba(255,61,154,.12)");
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+    ctx.strokeStyle = "#7a4b00"; ctx.lineWidth = 14; ctx.strokeRect(40,40,W-80,H-80);
+    ctx.strokeStyle = "#d4a017"; ctx.lineWidth = 5; ctx.strokeRect(68,68,W-136,H-136);
+    ctx.font = "56px serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    [[110,110],[W-110,110],[110,H-110],[W-110,H-110]].forEach(function(p){ ctx.fillText("🍌", p[0], p[1]); });
+
+    ctx.fillStyle = "#3b1f00"; ctx.textBaseline = "alphabetic";
+    ctx.font = "bold 110px Georgia, 'Times New Roman', serif"; ctx.fillText("DYPLOM", W/2, 280);
+    ctx.font = "italic 38px Georgia, serif"; ctx.fillText("Dowództwo Wojsk Goryli w Tokio stwierdza, że", W/2, 360);
+
+    ctx.fillStyle = "#b3004f";
+    dopasuj(ctx, imie, W-300, 120, "bold {sz}px Georgia, 'Times New Roman', serif");
+    ctx.fillText(imie, W/2, 520);
+    ctx.fillStyle = "#3b1f00"; ctx.lineWidth = 3; ctx.strokeStyle = "#d4a017";
+    ctx.beginPath(); ctx.moveTo(300,550); ctx.lineTo(W-300,550); ctx.stroke();
+
+    ctx.font = "italic 38px Georgia, serif";
+    var poznal = kobieta ? "poznała" : "poznał";
+    ctx.fillText(czasownik + " przez osiem bitew z Obcymi, " + poznal + " tajemnice filtrów cyfrowych", W/2, 630);
+    ctx.fillText("(od dolnoprzepustowych po antyaliasingowe) i otrzymuje tytuł", W/2, 685);
+
+    ctx.fillStyle = "#b3004f";
+    ctx.font = "bold 92px Georgia, 'Times New Roman', serif"; dopasuj(ctx, tytul, W-250, 92, "bold {sz}px Georgia, 'Times New Roman', serif");
+    ctx.fillText(tytul, W/2, 820);
+
+    var d = new Date();
+    ctx.fillStyle = "#3b1f00"; ctx.font = "30px Georgia, serif";
+    ctx.fillText("Tokio, " + d.getDate() + " " + MIESIACE[d.getMonth()] + " " + d.getFullYear() + " r.", W/2, 890);
+    ctx.font = "22px Georgia, serif";
+    ctx.fillText("Wprowadzenie do przetwarzania sygnałów — wykład 5: Filtry cyfrowe", W/2, 928);
+
+    ctx.textAlign = "left"; ctx.font = "italic 64px 'Brush Script MT','Segoe Script','Snell Roundhand',cursive";
+    ctx.fillText("Zazou", 230, 995);
+    ctx.font = "22px Georgia, serif"; ctx.fillText("Madame Zazou, dowódczyni", 230, 1030);
+    ctx.textAlign = "right"; ctx.font = "italic 64px 'Brush Script MT','Segoe Script','Snell Roundhand',cursive";
+    ctx.fillText("Bongo", W-230, 995);
+    ctx.font = "22px Georgia, serif"; ctx.fillText("Bongo, świadek bohaterstwa", W-230, 1030);
+
+    ctx.textAlign = "center"; ctx.font = "84px serif"; ctx.fillText("🐒", W/2, 1030);
+  }
+
+  function wystaw(){
+    var imie = $("imie").value.replace(/\s+/g," ").trim();
+    if(!imie){ $("blad").textContent = "Proszę wpisać imię lub ksywkę, żeby Zazou miała co wpisać na dyplomie."; $("imie").focus(); return; }
+    $("blad").textContent = "";
+    var forma = document.querySelector('input[name="forma"]:checked').value;
+    rysujDyplom(imie, forma);
+    $("ekran-dyplom").classList.add("ukryty");
+    $("dyplom-karta").classList.remove("ukryty");
+    window.scrollTo(0,0);
+  }
+
+  function pobierz(){
+    $("plotno").toBlob(function(blob){
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "dyplom-zwyciezca-spod-tokio.png";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    }, "image/png");
+  }
+
+  /* ---------- Zdarzenia ---------- */
+  $("btn-start").addEventListener("click", function(){ nr = 0; banany = 0; aktualizujPunkty(); wczytajBitwe(); });
+  $("btn-dalej").addEventListener("click", function(){
+    nr++;
+    if(nr >= BITWY.length){ pokaz("ekran-krolowa"); } else { wczytajBitwe(); }
+  });
+  $("btn-dyplom").addEventListener("click", function(){ pokaz("ekran-dyplom"); $("imie").focus(); });
+  $("btn-wystaw").addEventListener("click", wystaw);
+  $("imie").addEventListener("keydown", function(e){ if(e.key === "Enter"){ wystaw(); } });
+  $("btn-pobierz").addEventListener("click", pobierz);
+  $("btn-drukuj").addEventListener("click", function(){ window.print(); });
+  $("btn-od-nowa").addEventListener("click", function(){ nr = 0; banany = 0; aktualizujPunkty(); $("imie").value = ""; pokaz("ekran-start"); });
+})();
+</script>
+</body>
+</html>
